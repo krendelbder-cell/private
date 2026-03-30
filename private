@@ -1,0 +1,196 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+local targetParent = game:GetService("CoreGui")
+
+local CFG = {
+	Mrd = Color3.fromRGB(255, 30, 60),
+	Shr = Color3.fromRGB(30, 160, 255),
+	Inn = Color3.fromRGB(40, 255, 140),
+	Acc = Color3.fromRGB(0, 170, 255),
+	Bg = Color3.fromRGB(10, 10, 15),
+	TermDb = Color3.fromRGB(12, 5, 10),
+	Green = Color3.fromRGB(57, 255, 20)
+}
+
+local ESP_ON, GHOST_ON, KILLASIE_ON = false, false, false
+local Tracers = {}
+local ghostModel, bv, origCF, hiddenPos
+
+--================ ENGINE FUNCTIONS (V130 FIXED) =================--
+
+local function setVoid(char, bool)
+	if not char then return end
+	for _, v in pairs(char:GetDescendants()) do
+		if v:IsA("BasePart") or v:IsA("Decal") then
+			v.Transparency = bool and 1 or 0
+			v.CanCollide = false
+		elseif v:IsA("Accessory") then
+			local p = v:FindFirstChildWhichIsA("BasePart")
+			if p then p.Transparency = bool and 1 or 0; p.CanCollide = false end
+		end
+	end
+end
+
+local function toggleGhost(s)
+	local char = player.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+	if s then
+		origCF = char.HumanoidRootPart.CFrame
+		char.Archivable = true
+		ghostModel = char:Clone()
+		char.Archivable = false
+		ghostModel.Parent = workspace
+		for _, v in pairs(ghostModel:GetDescendants()) do 
+			if v:IsA("BasePart") then v.CanCollide = false; v.Transparency = 0.5; v.Color = CFG.Acc; v.Material = "Neon" end 
+		end
+		bv = Instance.new("BodyVelocity", char.HumanoidRootPart)
+		bv.Velocity = Vector3.zero; bv.MaxForce = Vector3.one * math.huge
+		RunService:BindToRenderStep("GhostCam", 200, function() 
+			if ghostModel and ghostModel:FindFirstChild("Humanoid") then camera.CameraSubject = ghostModel.Humanoid end
+		end)
+	else
+		RunService:UnbindFromRenderStep("GhostCam")
+		if ghostModel then 
+			if ghostModel:FindFirstChild("HumanoidRootPart") then char.HumanoidRootPart.CFrame = ghostModel.HumanoidRootPart.CFrame end
+			ghostModel:Destroy(); ghostModel = nil 
+		end
+		if bv then bv:Destroy() end
+		camera.CameraSubject = char:FindFirstChildOfClass("Humanoid")
+	end
+end
+
+local function toggleKillasie(s)
+	local char = player.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+	if s then
+		hiddenPos = char.HumanoidRootPart.CFrame
+		char.Archivable = true
+		ghostModel = char:Clone()
+		char.Archivable = false
+		ghostModel.Name = "KillasiePhantom"
+		ghostModel.Parent = workspace
+		for _, v in pairs(ghostModel:GetDescendants()) do 
+			if v:IsA("BasePart") then v.CanCollide = false; v.Transparency = 0.5; v.Color = CFG.Green; v.Material = "Neon" end 
+		end
+		bv = Instance.new("BodyVelocity", char.HumanoidRootPart)
+		bv.Velocity = Vector3.zero; bv.MaxForce = Vector3.one * math.huge
+		setVoid(char, true)
+		camera.CameraSubject = ghostModel:FindFirstChildOfClass("Humanoid")
+	else
+		if ghostModel then ghostModel:Destroy(); ghostModel = nil end
+		if bv then bv:Destroy() end
+		setVoid(char, false)
+		char.HumanoidRootPart.CFrame = hiddenPos
+		camera.CameraSubject = char:FindFirstChildOfClass("Humanoid")
+	end
+end
+
+--================ TERMINAL (LOGS TOP-DOWN) =================--
+local introGui = Instance.new("ScreenGui", targetParent); introGui.IgnoreGuiInset = true
+local bg = Instance.new("Frame", introGui); bg.Size = UDim2.new(1,0,1,0); bg.BackgroundColor3 = Color3.new(0,0,0); bg.BorderSizePixel = 0
+
+task.spawn(function()
+    -- Apple Anim
+    local apple = Instance.new("TextLabel", bg); apple.Size = UDim2.new(0,120,0,120); apple.Position = UDim2.new(0.5,-60,0.45,-60); apple.Text = "🍎"; apple.TextSize = 100; apple.BackgroundTransparency = 1
+    local lf = Instance.new("Frame", bg); lf.Size = UDim2.new(0,0,0,6); lf.Position = UDim2.new(0.5,-125,0.65,0); lf.BackgroundColor3 = Color3.new(1,1,1); Instance.new("UICorner", lf)
+	TweenService:Create(lf, TweenInfo.new(1.2), {Size = UDim2.new(0, 250, 0, 6)}):Play(); task.wait(1.4); apple.Text = "📱"; task.wait(0.3)
+    TweenService:Create(apple, TweenInfo.new(0.5, Enum.EasingStyle.Back), {Position = UDim2.new(0.5,-60,-0.5,0)}):Play(); task.wait(0.2)
+    
+    bg.BackgroundColor3 = CFG.TermDb; apple.Visible = false; lf.Visible = false
+    
+    local tFrame = Instance.new("ScrollingFrame", bg); tFrame.Size = UDim2.new(1, -40, 0.5, 0); tFrame.Position = UDim2.new(0, 20, 0, 40); tFrame.BackgroundTransparency = 1; tFrame.ScrollBarThickness = 0
+    local layout = Instance.new("UIListLayout", tFrame); layout.SortOrder = Enum.SortOrder.LayoutOrder; layout.Padding = UDim.new(0, 5)
+    
+    local function tLog(txt, col, order)
+        local l = Instance.new("TextLabel", tFrame); l.Size = UDim2.new(1, 0, 0, 20); l.BackgroundTransparency = 1; l.TextColor3 = col or Color3.new(1,1,1); l.Text = "> " .. txt; l.Font = "Code"; l.TextSize = 15; l.TextXAlignment = "Left"; l.LayoutOrder = order; task.wait(0.4)
+    end
+
+    tLog("Booting nkaank_OS...", CFG.White, 1)
+    tLog("Loading modules: ESP, Ghost, Killasie", CFG.White, 2)
+    tLog("Connecting to secure server...", CFG.Green, 3)
+    tLog("Success. Verifying identity...", CFG.Green, 4)
+    tLog("PLEASE ENTER YOUR ACCESS TOKEN:", CFG.Acc, 5)
+
+    -- ПОЛЕ ВВОДА ПРЯМО ПОД ЛОГАМИ
+    local box = Instance.new("TextBox", tFrame); box.Size = UDim2.new(0.9, 0, 0, 45); box.BackgroundColor3 = Color3.new(1,1,1); box.BackgroundTransparency = 0.95; box.TextColor3 = Color3.new(1,1,1); box.Font = "Code"; box.TextSize = 18; box.PlaceholderText = "Nkank_..."; box.Text = ""; box.LayoutOrder = 6; Instance.new("UICorner", box)
+
+    box.FocusLost:Connect(function()
+        if box.Text:sub(1,6) == "Nkank_" then
+            tLog("TOKEN VALID. WELCOME.", CFG.Green, 7); task.wait(0.5); introGui:Destroy(); _G.StartMenu()
+        else tLog("INVALID TOKEN.", Color3.fromRGB(255,50,50), 8); box.Text = "" end
+    end)
+end)
+
+--================ MENU (PERSISTENT + TOUCH) =================--
+_G.StartMenu = function()
+    local screenGui = Instance.new("ScreenGui", targetParent); screenGui.ResetOnSpawn = false
+    local main = Instance.new("Frame", screenGui); main.Size = UDim2.new(0, 180, 0, 160); main.Position = UDim2.new(0.05, 0, 0.4, 0); main.BackgroundColor3 = CFG.Bg; Instance.new("UICorner", main).CornerRadius = UDim.new(0, 15)
+
+    local dragToggle, dStart, sPos
+    main.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragToggle = true; dStart = i.Position; sPos = main.Position end end)
+    UIS.InputChanged:Connect(function(i) if dragToggle and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+    local delta = i.Position - dStart; main.Position = UDim2.new(sPos.X.Scale, sPos.X.Offset + delta.X, sPos.Y.Scale, sPos.Y.Offset + delta.Y) end end)
+    UIS.InputEnded:Connect(function() dragToggle = false end)
+
+    local title = Instance.new("TextLabel", main); title.Size = UDim2.new(1, 0, 0, 40); title.Text = "† NkaankAonkey †"; title.Font = "Antique"; title.TextColor3 = CFG.Acc; title.TextSize = 14; title.BackgroundTransparency = 1
+    local scroll = Instance.new("ScrollingFrame", main); scroll.Size = UDim2.new(1, 0, 0, 108); scroll.Position = UDim2.new(0, 0, 0, 45); scroll.BackgroundTransparency = 1; scroll.CanvasSize = UDim2.new(0, 0, 0, 175); scroll.ScrollBarThickness = 0
+    Instance.new("UIListLayout", scroll).Padding = UDim.new(0, 8); scroll.UIListLayout.HorizontalAlignment = "Center"
+    
+    local function createBtn(text, func)
+        local b = Instance.new("TextButton", scroll); b.Size = UDim2.new(0.9, 0, 0, 40); b.BackgroundColor3 = Color3.fromRGB(25, 25, 35); b.Text = text; b.Font = "Antique"; b.TextColor3 = Color3.new(1,1,1); b.TextSize = 12; Instance.new("UICorner", b).CornerRadius = UDim.new(0, 10)
+        b.MouseButton1Click:Connect(function() func(b) end); return b
+    end
+
+    createBtn("⭐ ESP: OFF", function(b) ESP_ON = not ESP_ON; b.Text = "⭐ ESP: "..(ESP_ON and "ON" or "OFF") end)
+    createBtn("👻 GHOST: OFF", function(b) if KILLASIE_ON then return end GHOST_ON = not GHOST_ON; toggleGhost(GHOST_ON); b.Text = "👻 GHOST: "..(GHOST_ON and "ON" or "OFF") end)
+    createBtn("💀 KILLASIE: OFF", function(b) if GHOST_ON then return end KILLASIE_ON = not KILLASIE_ON; toggleKillasie(KILLASIE_ON); b.Text = "💀 KILLASIE: "..(KILLASIE_ON and "ON" or "OFF") end)
+end
+
+--================ MAIN LOOPS (FIXED) =================--
+RunService.Heartbeat:Connect(function()
+	local char = player.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") or not ghostModel or not ghostModel:FindFirstChild("HumanoidRootPart") then return end
+	local hrp, ghrp = char.HumanoidRootPart, ghostModel.HumanoidRootPart
+	local hum, ghum = char:FindFirstChildOfClass("Humanoid"), ghostModel:FindFirstChildOfClass("Humanoid")
+	
+	if GHOST_ON and not KILLASIE_ON then
+		if ghum and hum then ghum:Move(hum.MoveDirection, false); ghum.Jump = hum.Jump end
+		for _, v in pairs(workspace:GetDescendants()) do 
+			if (v.Name == "Coin" or v.Name == "GunDrop") and v:IsA("BasePart") then
+				if (ghrp.Position - v.Position).Magnitude < 8 then hrp.CFrame = v.CFrame; task.wait(0.01); hrp.CFrame = origCF end
+			end 
+		end
+	elseif KILLASIE_ON then
+		if ghum and hum then
+			ghum:Move(hum.MoveDirection, false); ghum.Jump = hum.Jump
+			local isDown = UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) or UIS:IsTouchTapInWorld()
+			if isDown then hrp.CFrame = ghrp.CFrame else hrp.CFrame = hiddenPos end
+			hrp.Velocity = Vector3.zero
+		end
+	end
+end)
+
+RunService.RenderStepped:Connect(function()
+	if not ESP_ON then for _, t in pairs(Tracers) do t.Visible = false end return end
+	for _, p in pairs(Players:GetPlayers()) do
+		if p == player then continue end
+		local char = p.Character
+		if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChild("Humanoid") and char.Humanoid.Health > 0 then
+			if not Tracers[p] then Tracers[p] = Drawing.new("Line"); Tracers[p].Thickness = 1.5 end
+			local pos, onScreen = camera:WorldToViewportPoint(char.HumanoidRootPart.Position)
+			local col = (char:FindFirstChild("Knife") or p.Backpack:FindFirstChild("Knife")) and CFG.Mrd or ((char:FindFirstChild("Gun") or p.Backpack:FindFirstChild("Gun")) and CFG.Shr or CFG.Inn)
+			if onScreen then
+				Tracers[p].Color = col; Tracers[p].From = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y); Tracers[p].To = Vector2.new(pos.X, pos.Y); Tracers[p].Visible = true
+			else Tracers[p].Visible = false end
+			local hl = char:FindFirstChild("NkaankHL") or Instance.new("Highlight", char); hl.Name = "NkaankHL"; hl.FillColor = col; hl.FillTransparency = 0.4; hl.Enabled = true
+		else
+			if Tracers[p] then Tracers[p].Visible = false end
+			if char and char:FindFirstChild("NkaankHL") then char.NkaankHL:Destroy() end
+		end
+	end
+end)
